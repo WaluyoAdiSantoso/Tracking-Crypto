@@ -1218,7 +1218,8 @@ html.hidegrp #gRow,html.hidegrp #lRow{display:none}
 .hmt i{position:absolute;inset:1.5px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   color:#fff;text-align:center;font-style:normal;line-height:1.25;overflow:hidden}
 .hmt i b{font-weight:800}
-.hmt i span{font-weight:600;font-size:.82em}
+.hmt i .hp{font-weight:600;font-size:.82em}
+.hmt i .lg{margin-bottom:2px}
 .mv4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;margin-top:10px}
 .mvi{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-size:13px;min-width:0}
 .mvi b{font-weight:700}
@@ -1227,6 +1228,21 @@ html.hidegrp #gRow,html.hidegrp #lRow{display:none}
 .hbars rect{fill:var(--accent)}
 .hseg2{margin-top:10px}
 .hseg2 button{flex:1}
+
+/* ===== Tabel Pasar: ringkas agar kolom 24 jam tidak terpotong ===== */
+.tbl-wrap{overflow-x:auto;overflow-y:hidden}
+.tbl th,.tbl td{padding-left:6px;padding-right:6px}
+.tbl th:first-child,.tbl td:first-child{padding-left:10px}
+.tbl th:last-child,.tbl td:last-child{padding-right:10px}
+.tbl th.rk,.tbl td.rk{width:26px;padding-left:8px;padding-right:0}
+.tbl .usd{font-size:14px}
+.tbl .idr{font-size:11.5px}
+.tbl .chg{font-size:11px;padding:2px 7px}
+.tbl .own{margin-left:4px;padding:1px 5px;font-size:9px}
+.tbl .ltag{margin-left:4px;padding:0 5px}
+.tbl td:nth-child(2){max-width:30vw}
+.tbl .fav{font-size:16px;padding:4px 4px 4px 0}
+.spk svg{width:52px}
 </style>
 
   <script>(function(){try{if(localStorage.getItem('ct_hide')==='1')document.documentElement.classList.add('hidenom');}catch(e){}})();</script>
@@ -1305,7 +1321,7 @@ html.hidegrp #gRow,html.hidegrp #lRow{display:none}
         </div>
         <div class="row" id="lRow" style="display:none">
           <div class="chips" id="lchips">
-            <button class="chip on" data-l="all">Semua layer</button>
+            <button class="chip on" data-l="all">Semua</button>
             <button class="chip" data-l="l1">L1</button>
             <button class="chip" data-l="l2">L2</button>
             <button class="chip" data-l="l3">L3</button>
@@ -2128,6 +2144,13 @@ html.hidegrp #gRow,html.hidegrp #lRow{display:none}
     return out;
   }
 
+  function heatLogo(sym, size) {
+    var e = S.extra && S.extra[sym];
+    var img = e && e.i ? '<img src="' + esc(e.i) + '" alt="" onerror="this.style.display=\'none\'">' : '';
+    return '<span class="lg" style="width:' + size.toFixed(0) + 'px;height:' + size.toFixed(0) + 'px;font-size:' + Math.max(7, size * 0.32).toFixed(0) +
+      'px;background:' + colorFor(sym) + '"><b>' + esc(sym.slice(0, 3)) + '</b>' + img + '</span>';
+  }
+
   function renderHeat() {
     var box = $('exHeat');
     if (!box) return;
@@ -2135,21 +2158,26 @@ html.hidegrp #gRow,html.hidegrp #lRow{display:none}
     if (!list.some(function (x) { return x.v > 0; })) {
       list.forEach(function (x) { x.v = 1 / ((S.ranks && S.ranks[x.sym]) || 100); });   // tanpa data volume: ukuran menurut peringkat
     }
-    list = list.filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 36);
+    list = list.filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 20);
     if (list.length < 3) { box.innerHTML = ''; return; }
-    var W = 320, Hh = 360, tot = list.reduce(function (s2, x) { return s2 + x.v; }, 0);
-    var rects = squarify(list.map(function (x) { return { x: x, a: x.v / tot * W * Hh }; }), W, Hh);
+    // luas kotak memakai akar volume supaya koin kecil tetap cukup besar untuk logo
+    var W = 320, Hh = 360, tot = list.reduce(function (s2, x) { return s2 + Math.sqrt(x.v); }, 0);
+    var rects = squarify(list.map(function (x) { return { x: x, a: Math.sqrt(x.v) / tot * W * Hh }; }), W, Hh);
     var tiles = rects.map(function (r) {
       var x = r.it.x, c = x.chg, t = Math.min(Math.abs(c) / 8, 1), m = Math.min(r.w, r.h);
       var col = c >= 0 ? 'hsl(132,42%,' + (50 - 26 * t).toFixed(0) + '%)' : 'hsl(4,62%,' + (68 - 30 * t).toFixed(0) + '%)';
-      var fs = m >= 70 ? 15 : m >= 48 ? 12 : 10;
-      var showSym = m >= 26 && r.w >= 30, showPct = m >= 44 && r.w >= 52;
+      var full = m >= 62 && r.w >= 64, mid = !full && m >= 40 && r.w >= 44, ico = !full && !mid && m >= 20;
+      var ls = full ? Math.min(30, Math.max(18, m * 0.32)) : mid ? Math.min(22, m * 0.42) : Math.min(28, m * 0.62);
+      var fs = m >= 90 ? 15 : m >= 62 ? 12 : 10;
+      var inner = '';
+      if (full || mid || ico) inner += heatLogo(x.sym, ls);
+      if (full || mid) inner += '<b>' + esc(x.sym) + '</b>';
+      if (full) inner += '<span class="hp">' + (c >= 0 ? '↑ ' : '↓ ') + Math.abs(c).toFixed(2).replace('.', ',') + '%</span>';
       return '<div class="hmt" data-sym="' + esc(x.sym) + '" style="left:' + (r.x / W * 100).toFixed(2) + '%;top:' + (r.y / Hh * 100).toFixed(2) +
-        '%;width:' + (r.w / W * 100).toFixed(2) + '%;height:' + (r.h / Hh * 100).toFixed(2) + '%"><i style="background:' + col + ';font-size:' + fs + 'px">' +
-        (showSym ? '<b>' + esc(x.sym) + '</b>' : '') + (showPct ? '<span>' + (c >= 0 ? '↑ ' : '↓ ') + Math.abs(c).toFixed(2).replace('.', ',') + '%</span>' : '') + '</i></div>';
+        '%;width:' + (r.w / W * 100).toFixed(2) + '%;height:' + (r.h / Hh * 100).toFixed(2) + '%"><i style="background:' + col + ';font-size:' + fs + 'px">' + inner + '</i></div>';
     }).join('');
     box.innerHTML = '<div class="dt-card"><div class="xh"><span class="t">Heatmap pasar</span></div><div class="hm">' + tiles + '</div>' +
-      '<div class="dt-na">Ukuran menunjukkan volume 24 jam, warna menunjukkan perubahan harga. Warna yang lebih gelap berarti pergerakan yang lebih besar.</div></div>';
+      '<div class="dt-na">Ukuran mengikuti volume 24 jam (dengan skala akar agar koin kecil tetap terlihat), warna menunjukkan perubahan harga. Warna yang lebih gelap berarti pergerakan yang lebih besar.</div></div>';
   }
 
   function renderTop() {
